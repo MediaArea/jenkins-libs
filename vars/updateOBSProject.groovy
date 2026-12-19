@@ -3,30 +3,37 @@
 /*
 updateOBSProject - update sources on OBS
  arguments:
+  - credentials: obs credentials
   - project: OBS project name
-  - path: sources directory path
-  - release: release mode (true or false)
+  - src: sources directory path
 */
 
-def call(project, path, release) {
-    sh """
-        . ${env.UTILS}/build_release/Config.sh
+def call(credentials, project, src) {
+    withCredentials([usernamePassword(credentialsId: credentials, usernameVariable: 'username', passwordVariable: 'password')]) {
+        sh '''
+            mkdir -p ~/.config/osc
+            echo "[general]" > ~/.config/osc/oscrc
+            echo "apiurl = https://api.opensuse.org" >>  ~/.config/osc/oscrc
+            echo "[https://api.opensuse.org]" >>  ~/.config/osc/oscrc
+            echo "user = ${username}" >>  ~/.config/osc/oscrc
+            echo "pass = ${password}" >>  ~/.config/osc/oscrc
+        '''
+    }
 
-        if [ "${release}" != "true" ] ; then
-            OBS_project=\${OBS_project}:snapshots
-        fi
+    withEnv(["project=${project}", "src=${src}"]) {
+        retry(5) {
+            sh '''
+                rm -rf ${project}
 
-        OBS_package=\${OBS_project}/${project}
+                osc checkout ${project}
 
-        rm -rf \${OBS_package}
+                rm -rf ${project}/*
 
-        osc checkout \${OBS_package}
+                cp -a ${src}/* ${project}
 
-        rm -rf \${OBS_package}/*
-
-        mv ${path}/* \${OBS_package}
-
-        osc addremove \${OBS_package}/*
-        osc commit -n \${OBS_package}
-    """
+                osc addremove ${project}/*
+                osc commit -n ${project}
+            '''
+        }
+    }
 }
