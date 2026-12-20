@@ -4,29 +4,24 @@
 updateOBSProject - update sources on OBS
  arguments:
   - project: OBS project name
-  - path: sources directory path
-  - release: release mode (true or false)
+  - src: sources directory path
 */
 
-def call(project, path, release) {
-    sh """
-        . ${env.UTILS}/build_release/Config.sh
+def call(project, src) {
+    withEnv(["project=${project}", "src=${src}"]) {
+        retry(5) {
+            sh '''
+                rm -rf ${project}
 
-        if [ "${release}" != "true" ] ; then
-            OBS_project=\${OBS_project}:snapshots
-        fi
+                osc checkout ${project}
 
-        OBS_package=\${OBS_project}/${project}
+                rm -rf ${project}/*
 
-        rm -rf \${OBS_package}
+                cp -a ${src}/* ${project}
 
-        osc checkout \${OBS_package}
-
-        rm -rf \${OBS_package}/*
-
-        mv ${path}/* \${OBS_package}
-
-        osc addremove \${OBS_package}/*
-        osc commit -n \${OBS_package}
-    """
+                osc addremove ${project}/*
+                osc commit -n ${project}
+            '''
+        }
+    }
 }
