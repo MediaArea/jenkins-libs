@@ -10,13 +10,15 @@ pushVersionUpgrade - push branch with version upgrade
 */
 
 def call(repo, credentials, path, version) {
-    withCredentials([usernamePassword(credentialsId: credentials, usernameVariable: 'user', passwordVariable: 'pass')]) {
-        sh """
-            pushd "${path}"
-                git checkout -b "preparing-v${version}"
-                git commit --allow-empty -a -m "Preparing v${version}"
-                git push -f "https://${user}:${pass}@github.com/${repo}" "preparing-v${version}"
-            popd
-        """
+    withEnv(["path_arg=${path}", "version_arg=${version}", "repo_arg=${repo}"]) {
+        withCredentials([usernamePassword(credentialsId: credentials, usernameVariable: 'user', passwordVariable: 'pass')]) {
+            sh '''
+                pushd "${path_arg}"
+                    git checkout -b "preparing-v${version_arg}"
+                    git commit --allow-empty -a -m "Preparing v${version_arg}"
+                    git push -f "https://${user}:${pass}@github.com/${repo_arg}" "preparing-v${version_arg}"
+                popd
+            '''
+        }
     }
 }
